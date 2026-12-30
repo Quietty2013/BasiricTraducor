@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Traductor Español ↔ Basírico</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 24px 16px; background: #0f172a; color: #f8fafc; display: flex; justify-content: center; }
+    .container { width: 100%; max-width: 820px; }
+    header { text-align: center; margin-bottom: 20px; }
+    header h1 { margin: 0 0 6px; font-size: 1.7rem; }
+    header p { margin: 0; color: #94a3b8; font-size: 0.92rem; }
+    .controls { display: flex; justify-content: center; align-items: center; gap: 12px; margin-bottom: 18px; }
+    .lang { background: #1e293b; border: 1px solid #334155; padding: 8px 16px; border-radius: 8px; font-weight: 600; min-width: 115px; text-align: center; }
+    .swap { background: #10b981; color: #06281e; border: none; padding: 8px 14px; border-radius: 8px; font-weight: 700; cursor: pointer; }
+    .swap:hover { background: #059669; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 650px) { .grid { grid-template-columns: 1fr; } }
+    .box { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; }
+    .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 0.8rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.04em; gap: 6px; }
+    .head-actions { display: flex; gap: 6px; align-items: center; }
+    textarea { width: 100%; height: 140px; background: transparent; border: none; color: #f8fafc; font-size: 1.1rem; resize: none; outline: none; }
+    .out-main { font-size: 1.35rem; font-weight: 600; min-height: 85px; word-wrap: break-word; margin-bottom: 10px; }
+    .out-sub { font-size: 0.9rem; color: #94a3b8; border-top: 1px solid #334155; padding-top: 8px; min-height: 36px; }
+    .btn { background: transparent; border: 1px solid #334155; color: #f8fafc; padding: 4px 10px; border-radius: 6px; font-size: 0.78rem; cursor: pointer; }
+    .btn:hover { border-color: #10b981; color: #10b981; }
+    .dict { margin-top: 24px; background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 16px; }
+    .dict h2 { margin: 0 0 12px; font-size: 1.05rem; }
+    .dict-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+    .item { background: #0f172a; border: 1px solid #334155; border-radius: 8px; padding: 7px 10px; font-size: 0.85rem; display: flex; justify-content: space-between; gap: 8px; }
+    .item span:first-child { color: #94a3b8; }
+    .item span:last-child { font-weight: 600; color: #10b981; text-align: right; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Traductor Español ↔ Basírico</h1>
+      <p>Infinitivos y presente (raíz pura), gerundios (-int), pasados (-ett), adverbios (-tty) y futuros (wayldt)</p>
+    </header>
+    <div class="controls">
+      <div class="lang" id="fromL">Español</div>
+      <button class="swap" onclick="swap()">⇄ Invertir</button>
+      <div class="lang" id="toL">Basírico</div>
+    </div>
+    <div class="grid">
+      <div class="box">
+        <div class="head">
+          <span id="inH">Escribí en Español</span>
+          <button class="btn" onclick="clr()">Limpiar</button>
+        </div>
+        <textarea id="inTxt" placeholder="Probá: estar/estoy ('r), estando ('rint), estuve ('rett), estaré (wayldt 'r)..." oninput="run()"></textarea>
+      </div>
+      <div class="box">
+        <div class="head">
+          <span id="outH">Resultado en Basírico</span>
+          <div class="head-actions">
+            <button class="btn" id="scriptBtn" onclick="toggleScript()">Vista: Cirílico</button>
+            <button class="btn" onclick="cpy()">Copiar</button>
+          </div>
+        </div>
+        <div class="out-main" id="out1">—</div>
+        <div class="out-sub" id="out2">Transcripción latina: —</div>
+      </div>
+    </div>
+    <div class="dict">
+      <h2>Vocabulario y Raíces</h2>
+      <div class="dict-grid" id="dList"></div>
+    </div>
+  </div>
+
+  <script>
+    const words = {
+      "hola": "hallo", "adios": "hauf", "adiós": "hauf", "si": "sye", "sí": "sye",
+      "no": "nain", "por favor": "pait", "gracias": "dyanke", "yo": "ish",
+      "tu": "ty", "tú": "ty", "vos": "ty", "el": "dhie", "él": "duer", "ella": "shaer",
+      "nosotros": "wis", "ser": "sein", "estamos": "'re", "están": "'re", "estan": "'re",
+      "agua": "wassen", "fuego": "fuyre", "sol": "sonn", "dia": "dag", "día": "dag",
+      "luna": "mun", "noche": "neinght", "amigo": "freyund", "secreto": "sjein",
+      "perro": "daggen", "y": "und", "es": "ies", "son": "'re",
+      "este": "dhise", "esta": "dhise", "esto": "dhise", "estos": "dhises", "estas": "dhises",
+      "ellos": "dhayn", "mi": "mye", "hermana": "syschter", "sagrado": "sacrew",
+      "la": "dhie", "los": "dhie", "las": "dhie",
+      "brillante": "brillant", "hermano": "brater", "papá": "pater", "mama": "mater", "mamá": "mater",
+      "papa": "kartof", "arroz": "erraise",
+      "que": "wye", "qué": "wye", "hoy": "dhisdage", "antes": "beghore", "ayer": "bedag",
+      "bebé": "babe", "bebe": "babe", "mes": "mesyat", "comida": "fed", "hija": "dotcher",
+      "hijo": "sohn", "sobrino": "neffen", "sobrina": "niest", "lindo": "nisk", "linda": "nisk",
+      "hermosa": "wunderfill", "hermoso": "wunderfill",
+      "precioso": "wunderfill", "preciosa": "wunderfill", "soy": "emd", "su": "hein", "sus": "heins", "casa": "houme", "planta": "plant",
+      "eso": "dhot", "esa": "dhot", "esos": "dhots", "esas": "dhots", "calor": "wärme", "frio": "froid", "novia": "fillafreyd", "novio": "fillfreynd",
+      "muchacho": "fille", "muchacha": "filla", "chico": "fille", "chica": "filla", "carne": "meisht", "fusil": "riwehl", "rifle": "riwehl",
+      "niño": "kayd", "niña": "kayd", "niños": "kayds", "niñas": "kayds", "somos": "'re", "lindos": "nisks", "lindas": "nisks", "nosotras": "wis",
+      "escuela": "scola", "gato": "kat", "gatito": "kitzchen", "perrito": "pupchen", "cachorro": "pupchen", "caballo": "cheval", "yegua": "chemare",
+      "feliz": "haudin", "felicidad": "haudiness", "esposa": "Wifer", "esposo": "hemann", "marido": "hemann", "oveja": "ovin", "ovejas": "ovins",
+      "caballos": "chevals", "yeguas": "chemares", "preciosas": "wunderfill", "preciosos": "wunderfill", "hermosas": "wunderfill", "hermosos": "wunderfill",
+      "vaca": "kow", "lapiz": "cryion", "vacas": "kows", "lapices": "cryions", "sé": "weis", "gusta": "gouste", "un": "aen", "una": "aen", "unos": "seinms",
+      "unas": "seinms", "algunos": "seinms", "algun": "seinm", "felices": "haudins", "ja": "ha", "ola": "wevl", "pasa": "roissan", "rosas": "rosens",
+      "rosa": "rosen", "rosado": "rösein", "de": "af", "me": "mye", "mio": "mye", "rosada": "oösein", "rosados": "rösein", "rosadas": "rösein",
+      "ajedrez": "achëcs", "jaque": "shëgg", "jaque-mate": "shëgg-mat", "jaques-mates": "shëgg-mats", "jaques": "shëggs", "buen": "gutten", "buena": "gtten",
+      "bueno": "gutten", "bien": "guell", "buenos": "gutten", "buenas": "gutten", "dias": "dags", "noches": "neinghts", "secretos": "sjeins", "padres": "feralters",
+      "hermanas": "syschters", "hermanos": "seyders", "papás": "paters", "francotirador": "snichfürr", "en": "eink", "está": "ind", "estoy": "ind",
+      "estan": "inds", "estamos": "inds", "despues": "dinech", "mañana": "din-dag", "ti": "ty", "a": "du", "real": "reel", "realmente": "reeltty", "realidad": "reeltë", "realidades": "reeltës",
+      "incrible": "encroyiabel", "increibles": "encroyiabels", "ellas": "dhayn", "peon": "tagepaw", "alfil": "alfëlr", "reina": "koeniger", "rey": "keinig",
+      "torre": "tourg", "dios": "dieugt"
+    };
+
+    const roots = {
+      "est": "'r", "estuv": "'r",
+      "habl": "telk",
+      "quer": "shot", "quier": "shot", "quis": "shot", "querr": "shot",
+      "sab": "weis", "sep": "weis", "sup": "weis", "sabr": "weis",
+      "ir": "gehet", "voy": "gehet", "vas": "gehet", "va": "gehet", "vamos": "gehet", "van": "gehet", "yendo": "gehet", "fui": "gehet", "fue": "gehet", "iban": "gehet", "iba": "gehet",
+      "secret": "sjein",
+      "entend": "arnstend", "entiend": "arnstend",
+      "ten": "tëm", "teng": "tëm", "tien": "tëm", "tuv": "tëm", "tendr": "tëm", "tuve": "tëmett", "tuvo": "tëmett"
+    };
+
+    const toCyr = { A:"А",a:"а",Ä:"Ӓ",ä:"ӓ",B:"Б",b:"б",D:"Д",d:"д",E:"Е",e:"е",Ë:"Ë",ë:"ë",F:"Ф",f:"ф",G:"Г",g:"г",H:"Х",h:"х",I:"И",i:"и",K:"К",k:"к",L:"Л",l:"л",M:"М",m:"м",N:"Н",n:"н",O:"О",o:"о",P:"П",p:"п",R:"Р",r:"р",S:"С",s:"с",T:"Т",t:"т",U:"Ю",u:"ю",W:"Ü",w:"ü",Y:"Й",y:"й",Ü:"Ÿ",ü:"ÿ", };
+    const toLat = { А:"A",а:"a",Ӓ:"Ä",ӓ:"ä",Б:"B",б:"b",Д:"D",д:"d",Е:"E",е:"e",Ф:"F",ф:"f",Г:"G",г:"g",Х:"H",х:"h",И:"I",и:"i",К:"K",к:"k",Л:"L",л:"l",М:"M",м:"m",Н:"N",н:"n",О:"O",o:"o",П:"P",п:"p",Р:"R",р:"r",С:"S",с:"s",Т:"T",т:"t",Ю:"U",ю:"u",Ü:"W",ü:"w",Й:"Y",й:"y",Ÿ:"Ü",ÿ:"ü", };
+
+    const cyrillic = t => t
+      .replace(/CH/g,"Ч").replace(/Ch/g,"Ч").replace(/ch/g,"ч")
+      .replace(/SH/g,"СХ").replace(/Sh/g,"Сх").replace(/sh/g,"сх")
+      .replace(/J/g,"Х").replace(/j/g,"х")
+      .split("").map(c => toCyr[c] || c).join("");
+
+    const latin = t => t
+      .replace(/Ч/g,"ch").replace(/ч/g,"ch")
+      .replace(/СХ/g,"SH").replace(/Сх/g,"Sh").replace(/сх/g,"sh")
+      .split("").map(c => toLat[c] || c).join("");
+
+    const keepCase = (o, r) => o === o.toUpperCase() && o.length > 1 ? r.toUpperCase() : o === o.toUpperCase() ? r[0].toUpperCase() + r.slice(1) : r;
+
+    function wordEsToBa(w) {
+      const low = w.toLowerCase();
+      if (words[low]) return keepCase(w, words[low]);
+
+      if (low.endsWith("mente") && low.length > 5) {
+        const s = low.slice(0, -5), c = s.replace(/[ao]$/, "");
+        return keepCase(w, (roots[s] || roots[c] || s) + "tty");
+      }
+
+      let r = null, suf = "", matchedKey = "";
+      const sortedRoots = Object.entries(roots).sort((a, b) => b[0].length - a[0].length);
+      for (const [k, v] of sortedRoots) {
+        if (low.startsWith(k)) {
+          r = v;
+          matchedKey = k;
+          suf = low.slice(k.length);
+          break;
+        }
+      }
+
+      if (!r) {
+        const m = low.match(/^([a-zñáéíóú]+?)(ar|er|ir|ando|iendo|o|oy|as|ás|es|a|á|e|é|amos|emos|imos|an|en|ó|í|ado|ido|aba|ía|aste|iste|aron|ieron|aré|eré|iré|ará|erá|irá|aremos|eremos|iremos|arán|erán|irán|are|ere|ire|ara|era|ira|aran|eran|iran)$/);
+        if (m) { r = m[1]; suf = m[2]; }
+      }
+
+      if (r) {
+        if (/^(ar|er|ir)?(é|e|ás|as|á|a|emos|án|an)$/.test(suf) && (suf.includes("r") || matchedKey.endsWith("r"))) {
+          return keepCase(w, "wayldt " + r);
+        }
+        if (/^(é|ó|í|ado|ido|aba|abas|ábamos|aban|ía|ías|íamos|ían|aste|iste|aron|ieron|imos)$/.test(suf) || ["fui","fue","fuimos","fueron","iba","ibas","iban"].includes(low)) {
+          return keepCase(w, r + "ett");
+        }
+        if (suf === "ando" || suf === "iendo" || low === "yendo") {
+          return keepCase(w, r + "int");
+        }
+        return keepCase(w, r);
+      }
+
+      return w;
+    }
+
+    function textBaToEs(lat) {
+      const rw = { "hab": "hola", "shein": "secreto" }, rr = {};
+      const protectedEs = new Set(["este", "esta", "esto", "estos", "estas"]);
+      for (const [k, v] of Object.entries(words)) if (!protectedEs.has(k) && !rw[v]) rw[v] = k;
+      const rootInf = { "'r": "estar", "telk": "hablar", "shot": "querer", "weis": "saber", "gehet": "ir", "sjein": "secreto", "arnstend": "entender", "tëm": "tener" };
+      for (const [k, v] of Object.entries(roots)) if (!rr[v]) rr[v] = rootInf[v] || (k + "ar");
+
+      let res = lat.replace(/wayldt\s+(['a-zA-ZäÄëËöÖüÜÿŸ]+)/gi, (m, r) => {
+        const base = rr[r.toLowerCase()] || r.toLowerCase();
+        return keepCase(m, base + " (fut.)");
+      });
+
+      return res.replace(/['a-zA-ZäÄëËöÖüÜÿŸ]+/g, w => {
+        const low = w.toLowerCase();
+        if (rw[low]) return keepCase(w, rw[low]);
+        if (rr[low]) return keepCase(w, rr[low]);
+        if (low.endsWith("tty") && low.length > 3) {
+          const b = low.slice(0,-3);
+          return keepCase(w, (rr[b] || b) + "amente");
+        }
+        if (low.endsWith("ett") && low.length > 3) {
+          const b = low.slice(0,-3);
+          return keepCase(w, (rr[b] || b) + " (pas.)");
+        }
+        if (low.endsWith("int") && low.length > 3) {
+          const b = low.slice(0,-3);
+          return keepCase(w, (rr[b] || b) + " (-ando/-iendo)");
+        }
+        return w;
+      });
+    }
+
+    let es2ba = true;
+    let cyrillicMain = true;
+
+    function toggleScript() {
+      cyrillicMain = !cyrillicMain;
+      document.getElementById("scriptBtn").textContent = cyrillicMain ? "Vista: Cirílico" : "Vista: Latino";
+      run();
+    }
+
+    function swap() {
+      es2ba = !es2ba;
+      document.getElementById("fromL").textContent = es2ba ? "Español" : "Basírico";
+      document.getElementById("toL").textContent = es2ba ? "Basírico" : "Español";
+      document.getElementById("inH").textContent = es2ba ? "Escribí en Español" : "Escribí en Basírico";
+      document.getElementById("outH").textContent = es2ba ? "Resultado en Basírico" : "Resultado en Español";
+      document.getElementById("scriptBtn").style.display = es2ba ? "inline-block" : "none";
+      run();
+    }
+
+    function run() {
+      const raw = document.getElementById("inTxt").value, o1 = document.getElementById("out1"), o2 = document.getElementById("out2");
+      if (!raw.trim()) {
+        o1.textContent = "—";
+        o2.textContent = es2ba ? (cyrillicMain ? "Transcripción latina: —" : "Escritura cirílica: —") : "Lectura latina: —";
+        return;
+      }
+      if (es2ba) {
+        let lat = raw
+          .replace(/por favor/gi, m => keepCase(m, words["por favor"]))
+          .replace(/[a-zA-ZáéíóúÁÉÍÓÚüÜñÑäÄ]+/g, wordEsToBa);
+        const cyr = cyrillic(lat);
+        if (cyrillicMain) {
+          o1.textContent = cyr;
+          o2.textContent = "Transcripción latina: " + lat;
+        } else {
+          o1.textContent = lat;
+          o2.textContent = "Escritura cirílica: " + cyr;
+        }
+      } else {
+        const lat = latin(raw);
+        o1.textContent = textBaToEs(lat);
+        o2.textContent = "Lectura latina: " + lat;
+      }
+    }
+
+    const cpy = () => { const t = document.getElementById("out1").textContent; if (t !== "—") navigator.clipboard.writeText(t); };
+    const clr = () => { document.getElementById("inTxt").value = ""; run(); };
+
+    const seen = new Set();
+    const skipDisplay = new Set(["este", "esta", "esto", "estos", "estas"]);
+    for (const [es, ba] of Object.entries(words)) {
+      if (skipDisplay.has(es) || seen.has(ba)) continue; seen.add(ba);
+      const d = document.createElement("div"); d.className = "item";
+      d.innerHTML = `<span>${es}</span><span>${cyrillic(ba)} (${ba})</span>`;
+      document.getElementById("dList").appendChild(d);
+    }
+    const infLabels = { "'r": "estar", "telk": "hablar", "shot": "querer", "weis": "saber", "gehet": "ir", "sjein": "secret-", "arnstend": "entender", "tëm": "tener" };
+    for (const [ba, label] of Object.entries(infLabels)) {
+      const d = document.createElement("div"); d.className = "item";
+      d.innerHTML = `<span>${label} (raíz)</span><span>${cyrillic(ba)} (${ba})</span>`;
+      document.getElementById("dList").appendChild(d);
+    }
+  </script>
+</body>
+</html>
